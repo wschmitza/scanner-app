@@ -59,6 +59,18 @@ const out=process.argv[2];
   },async()=>{
   let p=await fresh();await p.clock.install();await p.reload();await p.click('#go');await p.waitForFunction(()=>document.getElementById('video').videoWidth>0);
   await p.clock.runFor(61000);assert.match(await p.textContent('#msg'),/Automatisch/);
+  },async()=>{
+  // Neustart der Kamera: Bild füllt weiterhin die ganze Fläche
+  let p=await fresh();
+  for(let i=0;i<2;i++){
+    await p.click('#go');await p.waitForSelector('#view:not([hidden])');await p.waitForTimeout(300);
+    const v=await p.evaluate(()=>{const c=document.getElementById('view'),b=c.getBoundingClientRect(),g=c.getContext('2d'),a=(x,y)=>g.getImageData(x,y,1,1).data[3];
+      return [b.width===innerWidth,b.height===innerHeight,a(0,0),a(c.width-1,0),a(0,c.height-1),a(c.width-1,c.height-1)]});
+    assert.deepEqual(v,[true,true,255,255,255,255]);
+    if(i)await shot(p,'8-neustart');
+    await p.click('#stop');assert.equal(await p.isHidden('#view'),true);assert.equal(await p.isVisible('#still'),true);await p.click('#stop');
+  }
+  assert.deepEqual(p.errs,[]);
   }];await Promise.all(jobs.map(j=>j()));
   await b.close();srv.close();console.log('Alle Prüfungen bestanden');
 })().catch(e=>{console.error(e);process.exit(1)});

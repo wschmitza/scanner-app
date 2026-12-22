@@ -18,8 +18,9 @@ button,label.btn{font:inherit;color:inherit;cursor:pointer;touch-action:manipula
 :focus-visible{outline:2px solid var(--hot);outline-offset:3px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #stage{position:fixed;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 38%,#0f6b38 0,#06331b 48%,#020d07 100%)}
-#video,#still{position:absolute;inset:0;width:100%;height:100%}
+#video,#view,#still{position:absolute;inset:0;width:100%;height:100%}
 #video,#still{object-fit:cover}
+#video{opacity:0;pointer-events:none}
 #still.photo{object-fit:contain}
 #shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#00000080,#0000 24%,#0000 74%,#00000070)}
 #sweep{position:absolute;left:0;right:0;top:0;height:22vh;pointer-events:none;background:linear-gradient(#0000,#4dff8840 88%,#d9ffe5 99%,#0000);display:none}
@@ -75,7 +76,8 @@ dd a.src{display:inline-flex;align-items:center;min-height:44px;margin:-6px 0 -8
 </head>
 <body>
 <main id="stage">
-  <video id="video" playsinline muted autoplay hidden></video>
+  <video id="video" playsinline muted autoplay aria-hidden="true"></video>
+  <canvas id="view" hidden></canvas>
   <canvas id="still" hidden></canvas>
   <div id="shade"></div><div id="sweep"></div>
   <div id="ret"><i></i><i></i><i></i><i></i><b></b><span id="lock" hidden></span></div>
@@ -110,7 +112,7 @@ dd a.src{display:inline-flex;align-items:center;min-height:44px;margin:-6px 0 -8
 </main>
 <script>
 {
-const $=id=>document.getElementById(id), stage=$('stage'), video=$('video'), still=$('still');
+const $=id=>document.getElementById(id), stage=$('stage'), video=$('video'), view=$('view'), still=$('still');
 const AUTO_STOP=60, MODEL='claude-haiku-5-5', STORE='filmscanner.v1';
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const FIELDS=[['kategorie','Kategorie'],['material','Material'],['herkunft','Herkunft'],['alter','Alter'],['wert','Wert']];
@@ -147,7 +149,7 @@ async function start(){
     stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
     video.srcObject=stream; await video.play();
     stream.getVideoTracks()[0].onended=()=>{if(mode==='cam')halt('Kamera wurde beendet.')};
-    video.hidden=false; still.hidden=true; mode='cam'; left=AUTO_STOP; sig=null; show(); log('Kamera aktiv'); say('Kamera aktiv');
+    still.hidden=true; mode='cam'; paint(); left=AUTO_STOP; sig=null; show(); log('Kamera aktiv'); say('Kamera aktiv');
   }catch(e){ kill(); noCam(e?.name) } finally{ $('go').disabled=false }
 }
 function noCam(n){
@@ -158,7 +160,7 @@ function kill(){stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcOb
 function halt(why){ // Kamera aus, letztes Bild und Ergebnis bleiben stehen
   if(mode!=='cam')return;
   const c=grab(1280); if(c){still.width=c.width;still.height=c.height;still.getContext('2d').drawImage(c,0,0)}
-  still.className='';still.hidden=!c;video.hidden=true;kill();mode='frozen';show();if(why){log('Kamera aus');note(why);say(why)}
+  still.className='';still.hidden=!c;view.hidden=true;kill();mode='frozen';show();if(why){log('Kamera aus');note(why);say(why)}
 }
 function show(){
   const on=mode!=='off';$('start').hidden=on;$('dock').hidden=!on;$('tele').hidden=mode!=='cam';
@@ -167,6 +169,20 @@ function show(){
   label();center();
 }
 function label(){$('scan').textContent=busy?'Abbrechen':mode==='frozen'?'Weiter':'Scannen'}
+
+// Das Kamerabild wird selbst gezeichnet: Safari auf dem iPhone zeigt ein <video> nach
+// einem Neustart der Kamera teils verkleinert an, trotz object-fit:cover.
+let frame=0;
+function paint(){
+  cancelAnimationFrame(frame); if(mode!=='cam')return;
+  const w=video.videoWidth,h=video.videoHeight;
+  if(w&&h&&video.readyState>1){
+    const r=Math.min(devicePixelRatio||1,2),W=Math.round(innerWidth*r),H=Math.round(innerHeight*r);
+    if(view.width!==W||view.height!==H){view.width=W;view.height=H}
+    const k=Math.max(W/w,H/h);view.getContext('2d').drawImage(video,(W-w*k)/2,(H-h*k)/2,w*k,h*k);view.hidden=false;
+  }
+  frame=requestAnimationFrame(paint);
+}
 
 // ---- Bildausschnitt: genau das, was auf dem Schirm zu sehen ist
 function grab(max){
@@ -330,10 +346,10 @@ async function photo(file){
     const u=URL.createObjectURL(file),im=new Image();im.src=u;await im.decode();URL.revokeObjectURL(u);
     const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));
     still.width=Math.round(im.naturalWidth*k);still.height=Math.round(im.naturalHeight*k);still.getContext('2d').drawImage(im,0,0,still.width,still.height);
-    still.className='photo';still.hidden=false;video.hidden=true;mode='photo';show();scan();
+    still.className='photo';still.hidden=false;view.hidden=true;mode='photo';show();scan();
   }catch{note('Dieses Foto konnte nicht gelesen werden.')}
 }
-function back(){run++;progress();ctl?.abort();busy=false;ctl=null;stage.classList.remove('busy');kill();mode='off';video.hidden=still.hidden=true;$('panel').hidden=true;note('');$('msg').hidden=true;$('log').textContent='';show()}
+function back(){run++;progress();ctl?.abort();busy=false;ctl=null;stage.classList.remove('busy');kill();mode='off';view.hidden=still.hidden=true;$('panel').hidden=true;note('');$('msg').hidden=true;$('log').textContent='';show()}
 
 $('go').onclick=start;$('scan').onclick=scan;
 $('stop').onclick=()=>{if(mode==='cam'){ctl?.abort();halt('Kamera gestoppt.')}else back()};

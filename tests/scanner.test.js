@@ -8,7 +8,7 @@ const out=process.argv[2];
   const url='http://localhost:'+srv.address().port;
   const b=await chromium.launch({args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
   const fresh=async(cfg={},perm=true)=>{
-    const c=await b.newContext({viewport:{width:393,height:760},deviceScaleFactor:2,hasTouch:true});
+    const c=await b.newContext({viewport:{width:393,height:595},deviceScaleFactor:2,hasTouch:true});
     const p=await c.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));
     await p.route(/fonts\.g/,r=>r.abort());
     await p.addInitScript(({cfg,perm})=>{
@@ -27,11 +27,11 @@ const out=process.argv[2];
   const shot=async(p,n)=>out&&p.screenshot({path:path.join(out,n+'.png')});
   const idle=p=>p.waitForFunction(()=>!document.querySelector('.busy'));
 
-  let p=await fresh();await p.waitForTimeout(300);await shot(p,'1-start');
+  const jobs=[async()=>{let p=await fresh();await p.waitForTimeout(300);await shot(p,'1-start');
   await p.click('#go');await p.waitForFunction(()=>document.getElementById('video').videoWidth>0);await p.waitForTimeout(1500);await shot(p,'2-kamera');
   assert.equal(await p.evaluate(()=>T.see),0,'ohne Tippen kein Claude-Aufruf');
-  await p.click('#scan');await p.waitForSelector('#panel:not([hidden])');await p.waitForTimeout(150);await shot(p,'3-erkannt');
-  await idle(p);await p.waitForTimeout(900);await shot(p,'4-fakten');
+  await p.click('#scan');assert.match(await p.textContent('#prog'),/Erkenne Objekt|Verbinde/);await p.waitForSelector('#panel:not([hidden])');await p.waitForTimeout(150);await shot(p,'3-erkannt');
+  await idle(p);assert.equal(await p.isHidden('#prog'),true);await p.waitForTimeout(900);await shot(p,'4-fakten');
   const cls=k=>p.$eval('#f-'+k,e=>e.className);
   assert.equal(await cls('material'),'ok');assert.equal(await cls('herkunft'),'unk','erfundene Quelle zählt nicht');
   assert.equal(await cls('alter'),'est');assert.equal(await cls('wert'),'ok');
@@ -41,19 +41,24 @@ const out=process.argv[2];
   assert.ok(t.opts.every(o=>o.model==='claude-haiku-5-5'));assert.equal(t.opts[0].images,'image/jpeg');
   await p.click('#stop');assert.equal(await p.evaluate(()=>document.getElementById('video').srcObject),null);await shot(p,'5-gestoppt');
   assert.deepEqual(p.errs,[]);
-
-  p=await fresh({ms:4000});await p.click('#go');await p.waitForTimeout(900);await p.click('#scan');await p.waitForTimeout(200);await p.click('#scan');await idle(p);
+  },async()=>{
+  let p=await fresh({ms:4000});await p.click('#go');await p.waitForTimeout(900);await p.click('#scan');await p.waitForTimeout(200);await p.click('#scan');await idle(p);
   assert.equal(await p.textContent('#scan'),'Scannen','Abbrechen');
-  p=await fresh({fail:'rate_limited'});await p.click('#go');await p.waitForTimeout(900);await p.click('#scan');await idle(p);await p.waitForTimeout(50);
+  },async()=>{
+  let p=await fresh({fail:'rate_limited'});await p.click('#go');await p.waitForTimeout(900);await p.click('#scan');await idle(p);await p.waitForTimeout(50);
   assert.match(await p.textContent('#msg'),/Kontingent/);await p.click('#scan');assert.equal(await p.evaluate(()=>T.see),1,'Pause nach Limit');
-  p=await fresh({obj:{erkannt:true,name:'Person',person:true}});await p.click('#go');await p.waitForTimeout(900);await p.click('#scan');await p.waitForSelector('#panel:not([hidden])');await idle(p);
+  },async()=>{
+  let p=await fresh({obj:{erkannt:true,name:'Person',person:true}});await p.click('#go');await p.waitForTimeout(900);await p.click('#scan');await p.waitForSelector('#panel:not([hidden])');await idle(p);
   assert.equal(await p.evaluate(()=>T.web),0,'keine Suche zu Personen');
-  p=await fresh({},false);await p.click('#go');await p.waitForTimeout(100);assert.match(await p.textContent('#msg0'),/Safari/);await shot(p,'6-gesperrt');
+  },async()=>{
+  let p=await fresh({},false);await p.click('#go');await p.waitForTimeout(100);assert.match(await p.textContent('#msg0'),/Safari/);await shot(p,'6-gesperrt');
   const png=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');g.fillStyle='#998';g.fillRect(0,0,800,600);return c.toDataURL('image/png').split(',')[1]});
   await p.setInputFiles('#file',{name:'a.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});await p.waitForSelector('#panel:not([hidden])');await idle(p);await p.waitForTimeout(700);await shot(p,'7-foto');
   assert.equal(await p.evaluate(()=>T.web),1);assert.deepEqual(p.errs,[]);
   // Auto-Stopp mit vorgestellter Uhr
-  p=await fresh();await p.clock.install();await p.reload();await p.click('#go');await p.waitForFunction(()=>document.getElementById('video').videoWidth>0);
+  },async()=>{
+  let p=await fresh();await p.clock.install();await p.reload();await p.click('#go');await p.waitForFunction(()=>document.getElementById('video').videoWidth>0);
   await p.clock.runFor(61000);assert.match(await p.textContent('#msg'),/Automatisch/);
+  }];await Promise.all(jobs.map(j=>j()));
   await b.close();srv.close();console.log('Alle Prüfungen bestanden');
 })().catch(e=>{console.error(e);process.exit(1)});

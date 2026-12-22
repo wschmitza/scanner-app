@@ -8,3 +8,4 @@
 - Kamera stoppt nach 60 s ohne Scan und im Hintergrund.
 - Antworten an den Nutzer auf Deutsch.
 - Artifact: https://claude.ai/artifact/Vr6t3LoWMCASPHkFDBiV5y (Slug `e99af36d-ae91-4648-b009-77cad40cea98`, privat).
+- Optik (Wunsch vom 22.12.2026): Kamerabild in natürlichen Farben, Anzeige grün wie Nachtsichtgerät, nur ein Zielrahmen, keine wandernden Marker. Scanlinie nur während eines Scans.

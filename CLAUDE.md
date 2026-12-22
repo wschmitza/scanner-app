@@ -1,5 +1,9 @@
 # Projekt „Film-Scanner“
 
+Zwei Fassungen: **Vollbild-App** (`index.html` + `worker/`, OpenRouter, siehe unten) und älteres **Artifact** (`artifact/`, Claude-Abo).
+
+## Artifact
+
 - Veröffentlichung: Claude-Artifact, Quelle `artifact/index.html`. Nach jeder Änderung Test ausführen, Artifact neu veröffentlichen, committen.
 - Benötigte Artifact-Fähigkeiten: `camera`, `sample` mit `images` und `webSearch`, `ui` (`claims: "all"`).
 - Claude nur auf Fingertipp aufrufen: Die Artifact-Dokumentation untersagt Aufrufe aus Schleifen oder Timern. Dauer-Scan ginge nur mit API-Schlüssel und Cloudflare Worker.
@@ -11,10 +15,13 @@
 - Optik (Wunsch vom 22.12.2026): Kamerabild in natürlichen Farben, Anzeige grün wie Nachtsichtgerät, nur ein Zielrahmen, keine wandernden Marker. Scanlinie nur während eines Scans.
 - Kamerabild wird per `paint()` auf ein Canvas gezeichnet (nicht das `<video>` zeigen): Safari zeigte es nach einem Kamera-Neustart verkleinert.
 
-## Stand 22.12.2026 (vom Nutzer pausiert, kommt später darauf zurück)
-- Auf dem iPhone in Safari bestätigt: Live-Kamera, Erkennung, Websuche. Noch nicht bestätigt: Bild bleibt nach Kamera-Neustart flächendeckend (`paint()`).
-- Echtes Vollbild geht im Artifact nicht (Leisten von Safari und claude.ai). Ungetestet: „Zum Home-Bildschirm“.
-- Offene Option: eigene Web-App auf GitHub Pages (Vollbild vom Home-Bildschirm, Dauer-Scan alle 1–2 s) mit Cloudflare Worker.
-  Haiku 5.5 für Erkennung und Fakten, geschätzt 0,03–0,08 $ pro Minute. API-Schlüssel nur als Worker-Secret; Zugangscode mit
-  Sperre nach Fehlversuchen; Tageslimit per Durable Object (Vorschlag 400 Bilder, 30 Suchen); Auto-Stopp 60 s; nie parallele Anfragen;
-  neues Objekt erst nach zwei gleichen Erkennungen suchen. Nutzer braucht dafür API-Guthaben (getrennt vom Abo).
+## Vollbild-App (seit 22.12.2026, Wunsch: OpenRouter-Guthaben nutzen, Modell wählbar)
+- App: GitHub Pages `https://wschmitza.github.io/scanner-app/` (`index.html`, `sw.js`, `manifest.webmanifest`, `icons/`, `fonts/`), vom Home-Bildschirm im Vollbild.
+- Worker `film-scanner` (`worker/worker.js`), `https://film-scanner.wschmitza.workers.dev`: `/login`, `/see`, `/facts`. Prompts liegen im Worker.
+- Secrets nur im Cloudflare-Dashboard, trägt der Nutzer selbst ein: `OPENROUTER_API_KEY`, `ACCESS_CODE` (mind. 10 Zeichen). Nie ins Repo oder in den Chat. Beim erneuten Hochladen `keep_bindings: ["secret_text"]` setzen.
+- Schutz: nur Herkunft wschmitza.github.io, Zugangscode (5 Fehlversuche = 15 Min. Sperre je Adresse), 60 Anfragen/Min., 1.500 Bilder und 60 Suchen je Tag (Durable Object `Guard`). Zusätzlich Ausgabenlimit am OpenRouter-Schlüssel.
+- Modell-Liste steht doppelt: `MODELS` in `worker/worker.js` und `index.html`. Immer beide ändern.
+- Dauer-Scan („Auto“): Bild etwa alle 1,5 s nach der letzten Antwort, nie parallel, nicht bei unverändertem Bild; neues Objekt erst nach zwei gleichen Erkennungen; Suche nur bei neuem Objekt; Auto-Stopp 60 s ohne neues Objekt oder Berührung.
+- Websuche: Exa über `openrouter:web_search`, höchstens 2 Suchen zu je 0,007 $ (Stand 22.12.2026).
+- Tests: `node tests/app.test.js`, `NODE_PATH=<miniflare@4>/node_modules node tests/worker.test.js`, `node tests/scanner.test.js` (Artifact).
+- Offen: erster Test mit echtem Schlüssel und auf dem iPhone.

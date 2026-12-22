@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Film-Scanner</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' https://film-scanner.wschmitza.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#03130a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Scanner">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+@font-face{font-family:"Saira Extra Condensed";font-weight:700;font-display:swap;src:url(fonts/saira-700.woff2) format("woff2")}
+@font-face{font-family:"Share Tech Mono";font-display:swap;src:url(fonts/share-tech-mono.woff2) format("woff2")}
+/* Eine Palette für beide Themes: Bild natürlich, Anzeige in Nachtsicht-Grün */
+:root{color-scheme:dark;--bg:#03130a;--grn:#4dff88;--hot:#d9ffe5;--soft:#8ff0ad;--amber:#ffd257;--line:#4dff8899;--panel:#03140ae0;
+--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--mono:"Share Tech Mono",ui-monospace,Menlo,monospace;--head:"Saira Extra Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--hot);font:15px/1.4 var(--mono);overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,label.btn{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+:focus-visible{outline:2px solid var(--hot);outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#stage{position:fixed;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 38%,#0f6b38 0,#06331b 48%,#020d07 100%)}
+#video,#view,#still{position:absolute;inset:0;width:100%;height:100%}
+#video,#still{object-fit:cover}
+#video{opacity:0;pointer-events:none}
+#still.photo{object-fit:contain}
+#shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#00000080,#0000 24%,#0000 74%,#00000070)}
+#sweep{position:absolute;left:0;right:0;top:0;height:22vh;pointer-events:none;background:linear-gradient(#0000,#4dff8840 88%,#d9ffe5 99%,#0000);display:none}
+.busy #sweep{display:block;animation:sweep 1.4s linear infinite}
+@keyframes sweep{from{transform:translateY(-22vh)}to{transform:translateY(100vh)}}
+#ret{position:absolute;transition:left .28s cubic-bezier(.2,1.4,.4,1),top .28s cubic-bezier(.2,1.4,.4,1),width .28s,height .28s;pointer-events:none}
+#ret i{position:absolute;width:26px;height:26px;border:3px solid var(--grn);filter:drop-shadow(0 0 2px #000)}
+#ret i:nth-child(1){left:0;top:0;border-width:3px 0 0 3px}#ret i:nth-child(2){right:0;top:0;border-width:3px 3px 0 0}
+#ret i:nth-child(3){left:0;bottom:0;border-width:0 0 3px 3px}#ret i:nth-child(4){right:0;bottom:0;border-width:0 3px 3px 0}
+#ret b{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border:2px solid var(--grn);border-radius:50%;filter:drop-shadow(0 0 2px #000);background:linear-gradient(var(--grn),var(--grn)) 50% 50%/1px 52px no-repeat,linear-gradient(var(--grn),var(--grn)) 50% 50%/52px 1px no-repeat}
+#ret span{position:absolute;left:8px;top:8px;white-space:nowrap;max-width:72vw;overflow:hidden;text-overflow:ellipsis;background:var(--grn);color:#02140a;padding:1px 7px}
+.ready #ret i{animation:lock .8s ease-in-out infinite alternate}
+.busy #ret b{animation:turn 1.2s linear infinite;border-style:dashed}
+@keyframes lock{to{border-color:var(--hot)}}@keyframes turn{to{transform:rotate(1turn)}}
+#tele,#log{position:absolute;top:calc(var(--t) + 14px);color:var(--grn);text-shadow:0 1px 2px #000,0 0 6px #000,0 0 6px #000;font-size:14px;line-height:1.45;pointer-events:none}
+#tele{left:14px;display:grid;grid-template-columns:auto auto;column-gap:10px}
+#tele b{font-weight:400;text-align:right}
+#log{right:14px;text-align:right;max-width:52vw}
+#start{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:calc(var(--t) + 20px) 20px calc(var(--b) + 22px);max-width:560px;margin:auto}
+h1{font:700 clamp(46px,15vw,76px)/.92 var(--head);margin:0}
+#start p{margin:0;max-width:44ch;font-size:16px}
+#start small{font-size:13px;color:var(--soft)}
+.btn{display:flex;align-items:center;justify-content:center;min-height:52px;padding:0 18px;border:2px solid var(--grn);background:#03140acc;border-radius:3px;font-size:17px;text-align:center}
+.btn.main{background:var(--grn);color:#02140a;font:700 26px/1 var(--head);min-height:60px}
+.btn:active{filter:brightness(1.3)}
+label.btn:focus-within{outline:2px solid var(--hot);outline-offset:3px}
+#dock{position:absolute;left:0;right:0;bottom:0;padding:0 12px calc(var(--b) + 12px);display:grid;gap:10px;max-width:620px;margin:auto}
+#bar{display:flex;gap:10px}#stop,#auto{flex:0 0 92px}#auto[aria-pressed=true]{background:#4dff8833}
+.row{display:grid;gap:6px;font-size:14px;color:var(--soft)}
+.row input,.row select{font:17px var(--mono);color:var(--hot);background:#03140acc;border:2px solid var(--line);border-radius:3px;min-height:52px;padding:0 12px;width:100%}
+.quiet{background:none;border:0;color:var(--soft);font-size:14px;min-height:44px;text-decoration:underline;text-underline-offset:3px;justify-self:start;align-self:flex-start;padding:0}
+#gate,#menu{display:grid;gap:12px}#scan{flex:1}
+#bar .btn{padding:0 8px;font-size:15px;min-height:60px}
+#bar .main{font-size:28px}
+.ready #scan{animation:pulse .8s ease-in-out infinite alternate}
+@keyframes pulse{to{background:var(--hot);border-color:var(--hot)}}
+#prog{background:var(--panel);border:1px solid var(--line);color:var(--grn);padding:10px 12px;font-size:16px}
+#msg{background:var(--panel);border-left:3px solid var(--amber);padding:9px 12px;font-size:15px}
+#panel{background:var(--panel);border:1px solid var(--line);max-height:50vh;max-height:50dvh;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px}
+#panel h2{font:700 32px/1 var(--head);margin:0 36px 4px 0;overflow-wrap:anywhere;min-height:32px}
+#panel p{margin:0 0 8px;color:var(--soft);font-size:14px}
+#close{position:absolute;right:14px;margin-top:-12px;width:44px;height:44px;background:none;border:0;font-size:24px}
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;margin:0}
+dl div{border-top:1px solid #4dff8855;padding:7px 0 8px}
+dt{font-size:13px;color:var(--soft)}
+dd{margin:0;overflow-wrap:anywhere;min-height:21px}
+.tag{display:inline-block;font-size:13px;color:var(--soft)}
+.est .tag{color:var(--amber)}.ok .tag{color:var(--hot)}.unk dd:first-of-type{color:var(--soft)}
+a{color:var(--hot);text-underline-offset:3px}
+dd a.src{display:inline-flex;align-items:center;min-height:44px;margin:-6px 0 -8px;padding-right:12px}
+#src{display:grid;border-top:1px solid #4dff8855;margin-top:2px;padding-top:6px}
+#src a{display:flex;align-items:center;min-height:44px;font-size:14px;overflow-wrap:anywhere}
+.wait dd::after{content:"▮";animation:blink .6s steps(2) infinite}@keyframes blink{to{opacity:0}}
+@media(orientation:landscape) and (max-height:520px){#dock{left:auto;right:0;width:52vw;margin:0}#panel{max-height:calc(100dvh - 100px)}#log{display:none}h1{font-size:44px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#sweep{display:none!important}}
+</style>
+</head>
+<body>
+<main id="stage">
+  <video id="video" playsinline muted autoplay aria-hidden="true"></video>
+  <canvas id="view" hidden></canvas>
+  <canvas id="still" hidden></canvas>
+  <div id="shade"></div><div id="sweep"></div>
+  <div id="ret"><i></i><i></i><i></i><i></i><b></b><span id="lock" hidden></span></div>
+  <div id="tele" aria-hidden="true" hidden>
+    <span>Licht</span><b id="tL">0</b><span>Kontrast</span><b id="tC">0</b><span>Scans</span><b id="tS">0</b><span>Kosten</span><b id="tK">0 $</b><span>Auto-Stopp</span><b id="tT">60 s</b>
+  </div>
+  <div id="log" aria-hidden="true"></div>
+
+  <section id="start">
+    <h1>Film-Scanner</h1>
+    <p id="lede">Kamera auf einen Gegenstand richten. Der Scanner nennt das Objekt und sucht dann belegte Angaben im Netz.</p>
+    <form id="gate" hidden>
+      <label class="row">Zugangscode<input id="code" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required></label>
+      <button class="btn main" id="enter">Freischalten</button>
+    </form>
+    <div id="menu" hidden>
+      <label class="row">Modell<select id="model"></select></label>
+      <button class="btn main" id="go">Kamera starten</button>
+      <label class="btn">Foto verwenden<input class="sr" id="file" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      <button class="quiet" id="lockout">Zugangscode ändern</button>
+    </div>
+    <small>Jeder Scan kostet etwas OpenRouter-Guthaben. Das Bild geht an OpenRouter und den Modellanbieter, bitte keine vertraulichen Unterlagen scannen.</small>
+    <div id="msg0" role="alert"></div>
+  </section>
+
+  <section id="dock" hidden>
+    <div id="panel" hidden>
+      <button id="close" aria-label="Ergebnis schließen">×</button>
+      <h2 id="name"></h2><p id="desc"></p><dl id="fields"></dl><div id="src"></div>
+    </div>
+    <div id="prog" hidden></div>
+    <div id="msg" role="alert" hidden></div>
+    <div id="bar">
+      <button class="btn" id="stop">Stopp</button>
+      <button class="btn main" id="scan">Scannen</button>
+      <button class="btn" id="auto" aria-pressed="false">Auto</button>
+    </div>
+  </section>
+  <div class="sr" id="live" aria-live="polite"></div>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id), stage=$('stage'), video=$('video'), view=$('view'), still=$('still');
+const API='https://film-scanner.wschmitza.workers.dev', AUTO_STOP=60, EVERY=1500, STORE='filmscanner.app.v1';
+// Preise: Eingabe/Ausgabe je Million Token bei OpenRouter, Stand 22.12.2026. Liste muss zu MODELS im Worker passen.
+const MODELS=[['anthropic/claude-haiku-5.5','Claude Haiku 5.5 (0,10/0,50 $)'],['openai/gpt-6-luna','GPT-6 Luna (0,10/0,50 $)'],['qwen/qwen4-35b-a3b','Qwen4 35B (0,02/0,15 $)'],
+  ['google/gemini-4-hydrogen','Gemini 4 Hydrogen (1,50/7,50 $)'],['anthropic/claude-sonnet-5.6','Claude Sonnet 5.6 (2/10 $)'],['anthropic/claude-opus-5.6','Claude Opus 5.6 (4/20 $)']];
+const mem=(k,v)=>{try{return v===undefined?localStorage.getItem(STORE+'.'+k):v===null?localStorage.removeItem(STORE+'.'+k):localStorage.setItem(STORE+'.'+k,v)}catch{return null}};
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const FIELDS=[['kategorie','Kategorie'],['material','Material'],['herkunft','Herkunft'],['alter','Alter'],['wert','Wert']];
+let mode='off', stream=null, busy=false, ctl=null, left=AUTO_STOP, scans=0, lockUntil=0, coolUntil=0, sig=null, run=0;
+let code=mem('code')||'', auto=mem('auto')!=='0', silent=false, now='', cand='', fails=0, cost=0, timer=0;
+let known={}; try{known=JSON.parse(localStorage.getItem(STORE))||{}}catch{}
+
+// ---- Vermittler (Cloudflare Worker); der API-Schlüssel liegt nur dort
+async function api(path,body,signal){
+  let r,d;
+  try{r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json','X-Code':encodeURIComponent(code)},body:JSON.stringify(body||{}),signal});d=await r.json()}
+  catch(e){throw {code:signal?.aborted?'cancelled':'net'}}
+  if(d.error)throw {code:d.error};
+  if(d.kosten){cost+=d.kosten;$('tK').textContent=cost.toLocaleString('de-DE',{maximumFractionDigits:cost<1?3:2})+' $'}
+  return d;
+}
+const ERR={net:'Keine Verbindung zum Scanner-Dienst.',code:'Zugangscode stimmt nicht.',locked:'Zu viele falsche Codes. Bitte in 15 Minuten erneut versuchen.',
+  minute:'Zu viele Anfragen in dieser Minute. Kurz warten.',day:'Tageslimit erreicht. Morgen geht es weiter.',setup:'Der Dienst ist noch nicht fertig eingerichtet (Schlüssel oder Zugangscode fehlt in Cloudflare).',
+  key:'OpenRouter lehnt den API-Schlüssel ab. Bitte in Cloudflare prüfen.',credits:'OpenRouter-Guthaben oder Limit des Schlüssels ist aufgebraucht.',model:'Dieses Modell ist gerade nicht verfügbar. Bitte ein anderes wählen.',
+  busy:'Das Modell ist gerade überlastet. Bitte gleich noch einmal.',refused:'Das Modell hat dieses Bild abgelehnt.',format:'Antwort unlesbar. Bitte noch einmal scannen.',size:'Das Bild ist zu groß.'};
+const SOFT=['net','busy','format','upstream','refused'];
+
+const s=(v,n=160)=>typeof v==='string'?v.trim().slice(0,n):typeof v==='number'?String(v):'';
+const empty=v=>!v||/^(unbekannt|unklar|nicht bekannt|keine angabe|n\/a|null|-)\.?$/i.test(v);
+const urlKey=u=>{try{const x=new URL(u);return x.protocol.startsWith('http')?x.hostname.replace(/^www\./,'')+decodeURI(x.pathname).replace(/\/$/,''):null}catch{return null}};
+const say=t=>$('live').textContent=t;
+function note(t){const m=mode==='off'?$('msg0'):$('msg');m.textContent=t||'';$('lede').hidden=$('ret').hidden=mode==='off'&&!!t;if(m===$('msg'))m.hidden=!t}
+function log(t){const d=document.createElement('div');$('log').append(d);type(d,t);while($('log').children.length>3)$('log').firstChild.remove()}
+function type(el,t){clearInterval(el._t);if(calm){el.textContent=t;return}let n=0;el.textContent='';el._t=setInterval(()=>{n+=2;el.textContent=t.slice(0,n);if(n>=t.length)clearInterval(el._t)},18)}
+
+// ---- Kamera
+async function start(){
+  note('');
+  if(!navigator.mediaDevices?.getUserMedia) return noCam();
+  $('go').disabled=true;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+    video.srcObject=stream; await video.play();
+    stream.getVideoTracks()[0].onended=()=>{if(mode==='cam')halt('Kamera wurde beendet.')};
+    still.hidden=true; mode='cam'; paint(); left=AUTO_STOP; sig=null; now=cand=''; fails=0; show(); next(600); log('Kamera aktiv'); say('Kamera aktiv');
+  }catch(e){ kill(); noCam(e?.name) } finally{ $('go').disabled=false }
+}
+function noCam(n){
+  note(n==='NotFoundError'?'Keine Kamera gefunden. Du kannst ein Foto verwenden.':
+  'Kamera nicht freigegeben. Wurde die Seite nach dem Erlauben neu geladen, tippe noch einmal auf „Kamera starten“. Sonst in den iPhone-Einstellungen unter Safari die Kamera erlauben oder „Foto verwenden“.');
+}
+function kill(){stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null}
+function halt(why){ // Kamera aus, letztes Bild und Ergebnis bleiben stehen
+  if(mode!=='cam')return; clearTimeout(timer);if(silent)drop();
+  const c=grab(1280); if(c){still.width=c.width;still.height=c.height;still.getContext('2d').drawImage(c,0,0)}
+  still.className='';still.hidden=!c;view.hidden=true;kill();mode='frozen';show();if(why){log('Kamera aus');note(why);say(why)}
+}
+function show(){
+  const on=mode!=='off';$('start').hidden=on;$('dock').hidden=!on;$('tele').hidden=mode!=='cam';
+  stage.classList.toggle('live',on);stage.classList.remove('ready');
+  $('stop').textContent=mode==='cam'?'Stopp':'Zurück';
+  $('auto').hidden=mode!=='cam';label();center();
+}
+function label(){$('auto').textContent=auto?'Auto an':'Auto aus';$('auto').setAttribute('aria-pressed',auto);$('scan').textContent=busy&&!silent?'Abbrechen':mode==='frozen'?'Weiter':'Scannen'}
+
+// Das Kamerabild wird selbst gezeichnet: Safari auf dem iPhone zeigt ein <video> nach
+// einem Neustart der Kamera teils verkleinert an, trotz object-fit:cover.
+let frame=0;
+function paint(){
+  cancelAnimationFrame(frame); if(mode!=='cam')return;
+  const w=video.videoWidth,h=video.videoHeight;
+  if(w&&h&&video.readyState>1){
+    const r=Math.min(devicePixelRatio||1,2),W=Math.round(stage.clientWidth*r),H=Math.round(stage.clientHeight*r);
+    if(view.width!==W||view.height!==H){view.width=W;view.height=H}
+    const k=Math.max(W/w,H/h);view.getContext('2d').drawImage(video,(W-w*k)/2,(H-h*k)/2,w*k,h*k);view.hidden=false;
+  }
+  frame=requestAnimationFrame(paint);
+}
+
+// ---- Bildausschnitt: genau das, was auf dem Schirm zu sehen ist
+function grab(max){
+  const W=stage.clientWidth,H=stage.clientHeight,src=mode==='cam'?video:still,w=src.videoWidth||src.width,h=src.videoHeight||src.height;
+  if(!w||!h)return null;
+  let sx=0,sy=0,sw=w,sh=h;
+  if(mode==='cam'){const k=Math.max(W/w,H/h);sw=W/k;sh=H/k;sx=(w-sw)/2;sy=(h-sh)/2}
+  const f=Math.min(1,max/Math.max(sw,sh)),c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(sw*f));c.height=Math.max(1,Math.round(sh*f));
+  c.getContext('2d',{willReadFrequently:max<100}).drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height);return c;
+}
+function place(x,y,w,h){Object.assign($('ret').style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'})}
+function center(){
+  if(mode!=='off')$('ret').hidden=false;
+  const W=stage.clientWidth,H=stage.clientHeight,off=mode==='off',z=off?Math.min(W*.4,H*.18):Math.min(W*.6,H*.32);
+  $('lock').hidden=true;lockUntil=0;place((W-z)/2,off?H*.05:H*.36-z/2,z,z);
+}
+function lockOn(b,name){
+  if(!Array.isArray(b)||b.length!==4||!b.every(n=>Number.isFinite(n)&&n>=0&&n<=1)||b[2]<.04||b[3]<.04)return;
+  const W=stage.clientWidth,H=stage.clientHeight;let ox=0,oy=0,w=W,h=H;
+  if(mode==='photo'){const k=Math.min(W/still.width,H/still.height);w=still.width*k;h=still.height*k;ox=(W-w)/2;oy=(H-h)/2}
+  const x=Math.max(6,ox+b[0]*w),y=Math.max(6,oy+b[1]*h);
+  place(x,y,Math.min(W-6-x,b[2]*w),Math.min(H-6-y,b[3]*h));
+  $('lock').textContent=name;$('lock').hidden=false;lockUntil=mode==='photo'?Infinity:Date.now()+3000;
+}
+
+// ---- Lokale Bildanalyse (kein Claude): Messwerte und „Ziel ruhig und neu“
+let prev=null,steady=0;
+const delta=(a,L)=>{if(!a||!L||a.length!==L.length)return 99;let t=0;for(let i=0;i<L.length;i++)t+=Math.abs(a[i]-L[i]);return t/L.length};
+setInterval(()=>{
+  if(mode!=='cam')return;
+  if(lockUntil&&Date.now()>lockUntil)center();
+  if(video.readyState<2||document.hidden)return;
+  const c=grab(48),{width:w,height:h}=c,d=c.getContext('2d').getImageData(0,0,w,h).data,L=new Float32Array(w*h);
+  let sum=0;for(let i=0;i<L.length;i++){L[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];sum+=L[i]}
+  const avg=sum/L.length,diff=a=>delta(a,L);
+  let v=0;
+  for(const p of L)v+=(p-avg)**2;
+  const mv=prev?diff(prev):0;prev=L;
+  $('tL').textContent=Math.round(avg/2.55)+' %';$('tC').textContent=Math.round(Math.sqrt(v/L.length)/1.28)+' %';
+  steady=mv<7?steady+1:0;
+  stage.classList.toggle('ready',!auto&&!busy&&steady>3&&diff(sig)>12);
+},200);
+setInterval(()=>{
+  if(mode!=='cam')return; if(busy&&!silent){left=AUTO_STOP;$('tT').textContent='hält';return}
+  left--;$('tT').textContent=left+' s';if(left<=0)halt('Automatisch gestoppt. „Weiter“ schaltet die Kamera wieder ein.');
+},1000);
+
+// ---- Ergebnisfeld. val: {wert,status:'ok'|'est'|'unk'|'wait',quelle?,hinweis?}
+function field(k,val){
+  const box=$('f-'+k),dd=box.querySelector('dd'),x=box.querySelector('.x');
+  box.className=val.status;x.textContent='';
+  type(dd,val.status==='wait'?'':val.status==='unk'?'unbekannt':val.wert);
+  if(val.status==='ok'){const a=link(val.quelle,'belegt: Quelle');a.className='src';x.append(a)}
+  else if(val.status==='est')x.textContent=val.hinweis||'Schätzung';
+}
+function link(u,t){const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener noreferrer';a.textContent=t;return a}
+function open(name){
+  $('panel').hidden=false;$('panel').scrollTop=0;$('desc').textContent='';$('src').textContent='';type($('name'),name);
+  $('fields').replaceChildren(...FIELDS.map(([k,l])=>{const d=document.createElement('div');d.id='f-'+k;
+    const t=document.createElement('dt'),v=document.createElement('dd'),x=document.createElement('dd');t.textContent=l;x.className='x tag';d.append(t,v,x);return d}));
+}
+const seen=(w,h='Schätzung aus dem Bild')=>empty(w)?{status:'unk'}:{status:'est',wert:w,hinweis:h};
+function facts(f,ob){
+  for(const [k] of FIELDS){
+    if(k==='kategorie')continue;
+    let v=f[k]||{status:'unk'}; if(k==='material'&&v.status==='unk')v=seen(ob.material);
+    field(k,v);
+  }
+  $('desc').textContent=f.text||'';
+  $('src').replaceChildren(...f.sources.map((q,i)=>link(q.url,(i+1)+'. '+q.title)));
+}
+
+// Nur was eine Quelle aus der echten Trefferliste nennt, gilt als belegt
+function check(raw,list){
+  const src=(Array.isArray(list)?list:[]).map(q=>({key:urlKey(q?.url),url:q?.url,title:s(q?.title,110)||urlKey(q?.url)})).filter(q=>q.key);
+  const out={sources:src.filter((q,i)=>src.findIndex(o=>o.key===q.key)===i).slice(0,6),text:''};
+  for(const k of ['material','herkunft','alter','wert']){
+    const r=raw?.[k]||{},w=s(r.wert),hit=src.find(q=>q.key===urlKey(r.quelle));
+    out[k]=empty(w)?{status:'unk'}:r.status==='belegt'&&hit?{status:'ok',wert:w,quelle:hit.url}:r.status==='schaetzung'?{status:'est',wert:w}:{status:'unk'};
+  }
+  return out;
+}
+
+let tick=0;
+function progress(what,hint){ // Schritt, Sekunden und nach 8 s ein Hinweis, damit nie unklar ist, ob etwas läuft
+  clearInterval(tick);$('prog').hidden=!what;if(!what)return;
+  const t0=Date.now(),f=()=>{const n=Math.floor((Date.now()-t0)/1000);$('prog').textContent=what+' … '+n+' s'+(n>=8&&hint?'. '+hint:'')};f();tick=setInterval(f,1000);
+}
+function drop(){run++;ctl?.abort();ctl=null;busy=silent=false}
+function next(ms=EVERY){clearTimeout(timer);if(auto&&mode==='cam')timer=setTimeout(look,ms)}
+function look(){ // Dauer-Scan: nie parallel, nicht bei unverändertem Bild
+  if(!auto||mode!=='cam'||document.hidden)return;
+  if(busy||(!cand&&delta(sig,prev)<5))return next(500);
+  scan(true);
+}
+async function scan(quiet=false){
+  if(busy&&!silent){ctl?.abort();return}
+  if(mode==='frozen')return start();
+  if(silent)drop();
+  const pause=Math.ceil((coolUntil-Date.now())/1000); if(pause>0)return quiet?next(pause*1000):note('Kurze Pause nötig, noch '+pause+' s.');
+  const c=grab(768); if(!c)return quiet?next():note('Noch kein Bild. Einen Moment warten.');
+  clearTimeout(timer); const me=++run; busy=true; silent=quiet; ctl=new AbortController(); const signal=ctl.signal; sig=prev;
+  const loud=()=>{silent=false;note('');stage.classList.add('busy');stage.classList.remove('ready');label()};
+  if(!quiet){loud();now=cand='';$('panel').hidden=true;center();log('Analysiere Ziel');progress('Erkenne Objekt','Dauert länger als üblich.')}
+  let stepped=false; const model=$('model').value;
+  try{
+    const {raw:o}=await api('/see',{model,image:c.toDataURL('image/jpeg',.75),now,names:Object.values(known).slice(-15).map(k=>k.name)},signal);
+    if(me!==run)return; fails=0; if(quiet)note('');
+    $('tS').textContent=++scans;
+    let name=s(o?.name,70);
+    if(!o?.erkannt||empty(name)){cand='';if(!quiet){log('Kein Ziel');note('Kein klares Objekt erkannt. Näher heran oder mehr Licht.')}return}
+    const same=n=>n&&n.toLowerCase()===name.toLowerCase();
+    if(quiet){
+      if(now&&(o.gleich===true||same(now))){cand='';lockOn(o.box,now);return}
+      if(!same(cand)){cand=name;return} // erst nach zwei gleichen Erkennungen gilt ein Objekt als neu
+      loud();
+    }
+    stepped=true; now=name; cand=''; left=AUTO_STOP; const ob={name,kategorie:s(o.kategorie,60),material:s(o.material,80)};
+    open(name);lockOn(o.box,name);log('Ziel erkannt');say('Erkannt: '+name);
+    field('kategorie',seen(ob.kategorie,'aus dem Bild, Sicherheit '+(['hoch','mittel','gering'].includes(o.sicherheit)?o.sicherheit:'unklar')));
+    if(o.person===true){for(const k of ['material','herkunft','alter','wert'])field(k,{status:'unk'});$('desc').textContent='Personen werden nicht analysiert.';return}
+    const key=name.toLowerCase();
+    if(known[key]?.facts){log('Daten im Speicher');facts(known[key].facts,ob);return}
+    field('material',seen(ob.material)); for(const k of ['herkunft','alter','wert'])field(k,{status:'wait'});
+    log('Durchsuche Netz');progress('Suche Fakten im Netz','Die Websuche dauert manchmal bis zu einer Minute.');
+    const res=await api('/facts',{model,name:ob.name,kategorie:ob.kategorie},signal);
+    if(me!==run)return;
+    const f=check(res.raw,res.quellen); facts(f,ob);
+    log(f.sources.length===1?'1 Quelle':f.sources.length+' Quellen');say('Angaben geladen, Quellen: '+f.sources.length);
+    if(f.sources.length){known[key]={name,facts:f};const ks=Object.keys(known);while(ks.length>40)delete known[ks.shift()];try{localStorage.setItem(STORE,JSON.stringify(known))}catch{}}
+  }catch(e){
+    if(me!==run)return;
+    if(stepped)for(const k of ['herkunft','alter','wert'])if($('f-'+k).className==='wait')field(k,{status:'unk'});
+    if(e?.code==='minute'||e?.code==='busy')coolUntil=Date.now()+20000;
+    if(e?.code==='cancelled'){log('Abgebrochen');return}
+    log('Fehler'); let t=ERR[e?.code]||'Störung beim Modellanbieter. Bitte noch einmal scannen.';
+    if(auto&&mode==='cam'&&(!['minute',...SOFT].includes(e?.code)||++fails>=3)){auto=false;t+=' Auto ist jetzt aus.'}
+    if(!quiet||!auto||fails>1)note(t);
+  }finally{ if(me===run){progress();busy=silent=false;ctl=null;stage.classList.remove('busy');if(!quiet)left=AUTO_STOP;label();next()} }
+}
+
+async function photo(file){
+  if(!file)return; note('');
+  try{
+    const u=URL.createObjectURL(file),im=new Image();im.src=u;await im.decode();URL.revokeObjectURL(u);
+    const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));
+    still.width=Math.round(im.naturalWidth*k);still.height=Math.round(im.naturalHeight*k);still.getContext('2d').drawImage(im,0,0,still.width,still.height);
+    still.className='photo';still.hidden=false;view.hidden=true;mode='photo';show();scan();
+  }catch{note('Dieses Foto konnte nicht gelesen werden.')}
+}
+function back(){clearTimeout(timer);now=cand='';silent=false;run++;progress();ctl?.abort();busy=false;ctl=null;stage.classList.remove('busy');kill();mode='off';view.hidden=still.hidden=true;$('panel').hidden=true;note('');$('msg').hidden=true;$('log').textContent='';show()}
+
+$('go').onclick=start;$('scan').onclick=()=>scan();
+$('stop').onclick=()=>{if(mode==='cam'){if(!silent)ctl?.abort();halt('Kamera gestoppt.')}else back()};
+$('auto').onclick=()=>{auto=!auto;mem('auto',auto?'1':'0');fails=0;left=AUTO_STOP;note('');if(!auto&&silent)drop();sig=null;label();next(100)};
+stage.addEventListener('pointerdown',()=>left=AUTO_STOP);
+$('close').onclick=()=>{$('panel').hidden=true;if(mode!=='photo')center()};
+$('file').onchange=e=>{photo(e.target.files[0]);e.target.value=''};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='cam')halt('Kamera gestoppt, weil die Seite im Hintergrund war.')});
+addEventListener('pagehide',kill);
+addEventListener('resize',()=>{if(!lockUntil)center()});
+for(const [v,t] of MODELS)$('model').add(new Option(t,v));
+if(MODELS.some(m=>m[0]===mem('model')))$('model').value=mem('model');
+$('model').onchange=()=>mem('model',$('model').value);
+function gate(){$('gate').hidden=!!code;$('menu').hidden=!code}
+$('gate').onsubmit=async e=>{
+  e.preventDefault();$('enter').disabled=true;note('');code=$('code').value.trim();
+  try{await api('/login');mem('code',code);$('code').value='';gate();say('Freigeschaltet')}
+  catch(x){code='';note(ERR[x.code]||'Anmeldung nicht möglich.')}finally{$('enter').disabled=false}
+};
+$('lockout').onclick=()=>{code='';mem('code',null);gate();$('code').focus()};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+gate();
+center();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "film-scanner",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-01",
+  "observability": { "enabled": true, "traces": { "enabled": true } },
+  "durable_objects": { "bindings": [{ "name": "GUARD", "class_name": "Guard" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Guard"] }]
+  // Secrets (nur im Cloudflare-Dashboard eintragen): OPENROUTER_API_KEY, ACCESS_CODE (mind. 10 Zeichen)
+}

@@ -22,12 +22,15 @@
 --t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--mono:"Share Tech Mono",ui-monospace,Menlo,monospace;--head:"Saira Extra Condensed","Arial Narrow",sans-serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{height:var(--H,100%)}
+html,body{height:100%}
+/* iPhone, App vom Home-Bildschirm: startet um die Statusleiste zu kurz (Balken unten). Ist die Wurzel 100vh hoch,
+   vergrößert iOS die App binnen etwa 1 s auf den ganzen Bildschirm. Bewährt in regen-app (styles.css). */
+@media(display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}}
 body{margin:0;background:var(--bg);color:var(--hot);font:15px/1.4 var(--mono);overflow:hidden;-webkit-tap-highlight-color:transparent}
 button,label.btn{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 :focus-visible{outline:2px solid var(--hot);outline-offset:3px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#stage{position:fixed;inset:0;height:var(--H,auto);overflow:hidden;background:radial-gradient(circle at 50% 38%,#0f6b38 0,#06331b 48%,#020d07 100%)}
+#stage{position:fixed;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 38%,#0f6b38 0,#06331b 48%,#020d07 100%)}
 #video,#view,#still{position:absolute;inset:0;width:100%;height:100%}
 #video,#still{object-fit:cover}
 #video{opacity:0;pointer-events:none}
@@ -113,7 +116,7 @@ dd a.src{display:inline-flex;align-items:center;min-height:44px;margin:-6px 0 -8
       <label class="btn">Foto verwenden<input class="sr" id="file" type="file" accept="image/jpeg,image/png,image/webp"></label>
       <button class="quiet" id="lockout">Zugangscode ändern</button>
     </div>
-    <small>Jeder Scan kostet etwas OpenRouter-Guthaben. Das Bild geht an OpenRouter und den Modellanbieter, bitte keine vertraulichen Unterlagen scannen.</small>
+    <small>Jeder Scan kostet etwas OpenRouter-Guthaben. Das Bild geht an OpenRouter und den Modellanbieter, bitte keine vertraulichen Unterlagen scannen. Fassung 3</small>
     <div id="msg0" role="alert"></div>
   </section>
 
@@ -374,14 +377,7 @@ $('close').onclick=()=>{$('panel').hidden=true;if(mode!=='photo')center()};
 $('file').onchange=e=>{photo(e.target.files[0]);e.target.value=''};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='cam')halt('Kamera gestoppt, weil die Seite im Hintergrund war.')});
 addEventListener('pagehide',kill);
-// iOS meldet Apps vom Home-Bildschirm eine um die Statusleiste zu kleine Höhe (Balken unten): echte Bildschirmhöhe nehmen
-function fit(){
-  const p=innerHeight>innerWidth,a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),full=p?b:a;
-  const on=navigator.standalone===true&&innerWidth===(p?a:b)&&full>innerHeight&&full-innerHeight<=80;
-  document.documentElement.style.setProperty('--H',on?full+'px':'');if(!on)document.documentElement.style.removeProperty('--H');
-}
-fit();
-addEventListener('resize',()=>{fit();if(!lockUntil)center()});
+addEventListener('resize',()=>{if(!lockUntil)center()});
 for(const [v,t] of MODELS)$('model').add(new Option(t,v));
 if(MODELS.some(m=>m[0]===mem('model')))$('model').value=mem('model');
 $('model').onchange=()=>mem('model',$('model').value);

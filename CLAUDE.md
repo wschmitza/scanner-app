@@ -25,5 +25,5 @@ Zwei Fassungen: **Vollbild-App** (`index.html` + `worker/`, OpenRouter, siehe un
 - Websuche: Exa über `openrouter:web_search`, höchstens 2 Suchen zu je 0,007 $ (Stand 22.12.2026).
 - Tests: `node tests/app.test.js`, `NODE_PATH=<miniflare@4>/node_modules node tests/worker.test.js`, `node tests/scanner.test.js` (Artifact).
 - 25.12.2026: Secrets und Pages vom Nutzer eingerichtet, Scan mit echtem Schlüssel vom Nutzer bestätigt. Dauer-Scan und Kostenanzeige (45 Bilder: 0,117 $) vom Nutzer bestätigt.
-- Balken unten in der App vom Home-Bildschirm (iOS startet 793 statt 852 pt hoch): Lösung aus `regen-app` übernommen, `html,body{height:100vh}` nur bei `display-mode: standalone`. Kein JS dafür. Noch vom Nutzer zu bestätigen.
+- Balken unten in der App vom Home-Bildschirm (iOS startet 793 statt 852 pt hoch): Lösung aus `regen-app` übernommen, `html,body{height:100vh}` nur bei `display-mode: standalone`. Kein JS dafür. Vom Nutzer am 25.12.2026 auf dem iPhone bestätigt (Fassung 3).
 - Bei jeder Änderung „Fassung N“ auf der Startseite hochzählen, damit der Nutzer sieht, ob die neue Version da ist.

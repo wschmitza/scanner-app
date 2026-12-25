@@ -24,4 +24,4 @@ Zwei Fassungen: **Vollbild-App** (`index.html` + `worker/`, OpenRouter, siehe un
 - Dauer-Scan („Auto“): Bild etwa alle 1,5 s nach der letzten Antwort, nie parallel, nicht bei unverändertem Bild; neues Objekt erst nach zwei gleichen Erkennungen; Suche nur bei neuem Objekt; Auto-Stopp 60 s ohne neues Objekt oder Berührung.
 - Websuche: Exa über `openrouter:web_search`, höchstens 2 Suchen zu je 0,007 $ (Stand 22.12.2026).
 - Tests: `node tests/app.test.js`, `NODE_PATH=<miniflare@4>/node_modules node tests/worker.test.js`, `node tests/scanner.test.js` (Artifact).
-- Offen: erster Test mit echtem Schlüssel und auf dem iPhone.
+- 25.12.2026: Secrets und Pages vom Nutzer eingerichtet, Scan mit echtem Schlüssel vom Nutzer bestätigt. Noch keine Rückmeldung zu Vollbild vom Home-Bildschirm, Dauer-Scan, Bildgröße nach Kamera-Neustart und tatsächlichen Kosten.

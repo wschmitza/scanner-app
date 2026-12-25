@@ -22,12 +22,12 @@
 --t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--mono:"Share Tech Mono",ui-monospace,Menlo,monospace;--head:"Saira Extra Condensed","Arial Narrow",sans-serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{height:100%}
+html,body{height:var(--H,100%)}
 body{margin:0;background:var(--bg);color:var(--hot);font:15px/1.4 var(--mono);overflow:hidden;-webkit-tap-highlight-color:transparent}
 button,label.btn{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 :focus-visible{outline:2px solid var(--hot);outline-offset:3px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#stage{position:fixed;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 38%,#0f6b38 0,#06331b 48%,#020d07 100%)}
+#stage{position:fixed;inset:0;height:var(--H,auto);overflow:hidden;background:radial-gradient(circle at 50% 38%,#0f6b38 0,#06331b 48%,#020d07 100%)}
 #video,#view,#still{position:absolute;inset:0;width:100%;height:100%}
 #video,#still{object-fit:cover}
 #video{opacity:0;pointer-events:none}
@@ -227,7 +227,8 @@ function place(x,y,w,h){Object.assign($('ret').style,{left:x+'px',top:y+'px',wid
 function center(){
   if(mode!=='off')$('ret').hidden=false;
   const W=stage.clientWidth,H=stage.clientHeight,off=mode==='off',z=off?Math.min(W*.4,H*.18):Math.min(W*.6,H*.32);
-  $('lock').hidden=true;lockUntil=0;place((W-z)/2,off?H*.05:H*.36-z/2,z,z);
+  const under=H>520&&!$('tele').hidden?$('tele').offsetTop+$('tele').offsetHeight+14:0; // Rahmen nicht über den Messwerten
+  $('lock').hidden=true;lockUntil=0;place((W-z)/2,off?H*.05:Math.max(under,H*.36-z/2),z,z);
 }
 function lockOn(b,name){
   if(!Array.isArray(b)||b.length!==4||!b.every(n=>Number.isFinite(n)&&n>=0&&n<=1)||b[2]<.04||b[3]<.04)return;
@@ -373,7 +374,14 @@ $('close').onclick=()=>{$('panel').hidden=true;if(mode!=='photo')center()};
 $('file').onchange=e=>{photo(e.target.files[0]);e.target.value=''};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='cam')halt('Kamera gestoppt, weil die Seite im Hintergrund war.')});
 addEventListener('pagehide',kill);
-addEventListener('resize',()=>{if(!lockUntil)center()});
+// iOS meldet Apps vom Home-Bildschirm eine um die Statusleiste zu kleine Höhe (Balken unten): echte Bildschirmhöhe nehmen
+function fit(){
+  const p=innerHeight>innerWidth,a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),full=p?b:a;
+  const on=navigator.standalone===true&&innerWidth===(p?a:b)&&full>innerHeight&&full-innerHeight<=80;
+  document.documentElement.style.setProperty('--H',on?full+'px':'');if(!on)document.documentElement.style.removeProperty('--H');
+}
+fit();
+addEventListener('resize',()=>{fit();if(!lockUntil)center()});
 for(const [v,t] of MODELS)$('model').add(new Option(t,v));
 if(MODELS.some(m=>m[0]===mem('model')))$('model').value=mem('model');
 $('model').onchange=()=>mem('model',$('model').value);

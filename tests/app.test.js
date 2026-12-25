@@ -50,6 +50,11 @@ const out=process.argv[2],root=path.join(__dirname,'..'),T={html:'text/html',js:
     const p=await fresh();await p.clock.install();await p.reload();await cam(p);for(let i=0;i<80&&!/Automatisch/.test(await p.textContent('#msg'));i++){await p.clock.runFor(2000);await wait(30)}
     assert.match(await p.textContent('#msg'),/Automatisch/);await p.click('#scan');await p.waitForSelector('#view:not([hidden])');
     const v=await p.evaluate(()=>{const c=document.getElementById('view'),r=c.getBoundingClientRect();return [r.width===innerWidth,r.height===innerHeight]});assert.deepEqual(v,[true,true]);
+  },async()=>{ // Home-Bildschirm auf dem iPhone: gemeldete Höhe 59 px zu klein
+    const p=await fresh({auto:'0'});await p.addInitScript(()=>{Object.defineProperty(navigator,'standalone',{value:true});Object.defineProperty(screen,'height',{value:852});Object.defineProperty(screen,'width',{value:393})});
+    await p.setViewportSize({width:393,height:793});await p.reload();await cam(p);await wait(400);
+    const v=await p.evaluate(()=>{const g=i=>document.getElementById(i).getBoundingClientRect();return {bild:g('view').bottom,buehne:g('stage').bottom,rahmen:g('ret').top>g('tele').bottom,knopf:g('scan').bottom}});
+    assert.equal(v.bild,852);assert.equal(v.buehne,852);assert.ok(v.rahmen);assert.ok(v.knopf<=852&&v.knopf>800);await p.setViewportSize({width:393,height:852});await wait(100);assert.equal(await p.evaluate(()=>document.documentElement.style.getPropertyValue('--H')),'');await shot(p,'e-vollbild');assert.deepEqual(p.errs,[]);
   },async()=>{ // Foto
     const p=await fresh();await p.setInputFiles('#file',path.join(root,'icons/icon-512.png'));await until(()=>p.$('#f-wert.ok'),'Fakten');assert.equal(p.T.see,1);assert.deepEqual(p.errs,[]);
   }];
